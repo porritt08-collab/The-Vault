@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Vault — Portfolio Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%23404040'/><circle cx='50' cy='50' r='38' fill='%23606060'/><circle cx='50' cy='50' r='26' fill='%23cc5500'/><circle cx='50' cy='50' r='16' fill='%23ff9a30'/><circle cx='50' cy='50' r='8' fill='%23ffe0a0'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Bricolage+Grotesque:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── SPLASH SCREEN ── */
+#splash{
+  position:fixed;inset:0;z-index:9999;
+  background:#07080a;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  transition:opacity .6s ease, visibility .6s ease;
+}
+#splash.hidden{opacity:0;visibility:hidden;pointer-events:none}
+#splash svg{width:200px;height:200px;filter:drop-shadow(0 0 30px rgba(255,122,32,.4))}
+.splash-title{
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:48px;font-weight:800;letter-spacing:-.03em;
+  background:linear-gradient(90deg,#ff7a20 0%,#ff9a50 40%,#ffffff 70%,#ff7a20 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.splash-sub{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;
+  color:#5c5a56;letter-spacing:.22em;text-transform:uppercase;
+}
+.splash-bar{
+  width:160px;height:2px;background:#1f2023;border-radius:2px;overflow:hidden;margin-top:8px;
+}
+.splash-fill{
+  height:100%;background:linear-gradient(90deg,#ff7a20,#ffaa55);
+  border-radius:2px;animation:load 1.6s ease forwards;
+}
+@keyframes load{from{width:0}to{width:100%}}
+:root {
+  /* ── Core blacks ── */
+  --bg:#07080a; --surface:#0f1012; --surface2:#161719;
+  --border:#1f2023; --border2:#2c2e32;
+  --text:#f0ede8; --muted:#5c5a56; --dim:#282725;
+  /* ── Orange brand ── */
+  --orange:#ff7a20; --orange-glow:rgba(255,122,32,.35);
+  --orange-border:rgba(255,122,32,.28); --orange-soft:rgba(255,122,32,.1);
+  /* ── P&L colours (kept for readability) ── */
+  --up:#3ddc84; --up-bg:rgba(61,220,132,.07); --up-border:rgba(61,220,132,.22);
+  --down:#ff4d4d; --down-bg:rgba(255,77,77,.07); --down-border:rgba(255,77,77,.22);
+  --flat:#6b6966;
+  /* ── Sector accent palette ── */
+  --energy:#ff7a20; --tech:#ffaa55; --health:#ffd080; --financial:#e8c9a0; --other:#7a7672;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Bricolage Grotesque',sans-serif;
+  min-height:100vh;padding:28px 18px 60px;
+  background-image:radial-gradient(ellipse 80% 40% at 50% -10%, rgba(255,122,32,.07) 0%, transparent 70%);
+}
+
+/* ── API KEY SETUP ── */
+.setup-banner{max-width:960px;margin:0 auto 20px;background:var(--orange-soft);border:1px solid var(--orange-border);border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.setup-banner.hidden{display:none}
+.setup-icon{font-size:20px;flex-shrink:0}
+.setup-text{flex:1;min-width:200px}
+.setup-text strong{display:block;font-size:13px;margin-bottom:3px;color:var(--orange)}
+.setup-text p{font-size:12px;color:var(--muted);line-height:1.5}
+.setup-text a{color:var(--orange);text-decoration:none}
+.setup-text a:hover{text-decoration:underline}
+.key-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.key-input{background:var(--bg);border:1px solid var(--border2);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:8px 12px;border-radius:7px;outline:none;width:240px;transition:border-color .15s}
+.key-input:focus{border-color:var(--orange)}
+.key-input::placeholder{color:var(--dim)}
+.save-key-btn{background:var(--orange);color:#000;border:none;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:12px;padding:8px 16px;border-radius:7px;cursor:pointer;transition:opacity .15s,box-shadow .15s;white-space:nowrap}
+.save-key-btn:hover{opacity:.9;box-shadow:0 0 16px var(--orange-glow)}
+
+/* ── TOP BAR ── */
+.top-bar{max-width:960px;margin:0 auto 10px;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.brand{font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--orange);letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px;opacity:.7}
+h1{font-size:42px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--text)}
+h1 .word-live{
+  background: linear-gradient(90deg, #ff7a20 0%, #ff9a50 40%, #ffffff 70%, #ff7a20 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 0 18px rgba(255,122,32,.5));
+}
+.sub-title{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#ffffff;letter-spacing:.22em;text-transform:uppercase;margin-top:5px;opacity:.85}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--orange);box-shadow:0 0 10px var(--orange-glow);margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.85)}}
+.top-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.last-updated{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)}
+.refresh-btn{background:var(--surface);border:1px solid var(--orange-border);color:var(--orange);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:7px 16px;border-radius:8px;cursor:pointer;transition:all .15s;letter-spacing:.05em}
+.refresh-btn:hover{background:var(--orange-soft);border-color:var(--orange);box-shadow:0 0 12px var(--orange-glow)}
+.refresh-btn:disabled{opacity:.35;cursor:not-allowed}
+
+/* ── SECTOR FILTER TABS ── */
+.filter-bar{max-width:960px;margin:0 auto 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filter-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-right:4px}
+.filter-tab{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;
+  padding:6px 14px;border-radius:100px;border:1px solid var(--border2);
+  background:transparent;color:var(--muted);cursor:pointer;
+  transition:all .18s;display:flex;align-items:center;gap:6px;letter-spacing:.04em;
+}
+.filter-tab:hover{color:var(--text);border-color:var(--border2);background:rgba(255,255,255,.06)}
+.filter-tab.active-all{color:var(--orange);border-color:var(--orange-border);background:var(--orange-soft)}
+.filter-tab[data-f="Energy"].active   {color:var(--energy);   border-color:rgba(255,122,32,.45); background:rgba(255,122,32,.08)}
+.filter-tab[data-f="Tech"].active     {color:var(--tech);     border-color:rgba(255,170,85,.45); background:rgba(255,170,85,.08)}
+.filter-tab[data-f="Health"].active   {color:var(--health);   border-color:rgba(255,208,128,.45);background:rgba(255,208,128,.08)}
+.filter-tab[data-f="Financial"].active{color:var(--financial);border-color:rgba(232,201,160,.45);background:rgba(232,201,160,.08)}
+.filter-tab[data-f="Other"].active    {color:var(--other);    border-color:rgba(122,118,114,.45); background:rgba(122,118,114,.08)}
+.tab-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* ── SUMMARY CARDS ── */
+.summary-wrap{max-width:960px;margin:0 auto 20px}
+.summary-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px;transition:color .2s}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.sum-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-top:2px solid var(--orange-border);
+  border-radius:10px;padding:14px 18px;transition:border-color .2s,border-top-color .2s;
+}
+.sum-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+.sum-value{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:500;transition:all .2s}
+.sum-value.up{color:var(--up)} .sum-value.down{color:var(--down)}
+
+/* ── ADD PANEL ── */
+.add-panel{max-width:960px;margin:0 auto 20px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--orange);border-radius:12px;padding:18px 20px}
+.panel-title{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--orange);letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px;opacity:.8}
+.add-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select{background:var(--bg);border:1px solid var(--border2);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:8px 12px;border-radius:7px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{border-color:var(--orange);box-shadow:0 0 0 2px rgba(255,122,32,.12)}
+input::placeholder{color:var(--dim)}
+.i-ticker{width:95px;text-transform:uppercase} .i-name{flex:1;min-width:130px}
+.i-cost{width:115px} .i-shares{width:95px} select{width:145px;cursor:pointer}
+.add-btn{background:var(--orange);color:#000;border:none;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:13px;padding:8px 20px;border-radius:7px;cursor:pointer;transition:opacity .15s,transform .1s,box-shadow .15s;white-space:nowrap;letter-spacing:.01em}
+.add-btn:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 4px 18px var(--orange-glow)}
+.add-btn:active{transform:translateY(0)}
+.hint{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-top:10px}
+.hint span{color:var(--orange);opacity:.7}
+
+/* ── SECTOR CARDS ── */
+.sectors{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.sector-card{border-radius:12px;border:1px solid;overflow:hidden;transition:opacity .2s,transform .2s;animation:slideUp .2s ease}
+.sector-card.dimmed{opacity:.12;transform:scale(.99);pointer-events:none}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.sector-card[data-s="Energy"]   {border-color:rgba(255,122,32,.25); background:rgba(255,122,32,.03)}
+.sector-card[data-s="Tech"]     {border-color:rgba(255,170,85,.22); background:rgba(255,170,85,.025)}
+.sector-card[data-s="Health"]   {border-color:rgba(255,208,128,.2); background:rgba(255,208,128,.02)}
+.sector-card[data-s="Financial"]{border-color:rgba(232,201,160,.2); background:rgba(232,201,160,.02)}
+.sector-card[data-s="Other"]    {border-color:rgba(122,118,114,.18);background:rgba(122,118,114,.02)}
+
+.sec-head{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid rgba(255,255,255,.04)}
+.sec-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sector-card[data-s="Energy"]    .sec-dot{background:var(--energy);  box-shadow:0 0 6px rgba(255,122,32,.5)}
+.sector-card[data-s="Tech"]      .sec-dot{background:var(--tech);    box-shadow:0 0 6px rgba(255,170,85,.5)}
+.sector-card[data-s="Health"]    .sec-dot{background:var(--health);  box-shadow:0 0 6px rgba(255,208,128,.5)}
+.sector-card[data-s="Financial"] .sec-dot{background:var(--financial);box-shadow:0 0 6px rgba(232,201,160,.5)}
+.sector-card[data-s="Other"]     .sec-dot{background:var(--other)}
+.sec-name{font-weight:700;font-size:13px;flex:1;letter-spacing:.01em}
+.sec-count{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)}
+.sec-pnl{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;padding:3px 10px;border-radius:100px;border:1px solid;margin-left:4px}
+.sec-pnl.up  {color:var(--up);border-color:var(--up-border)}
+.sec-pnl.down{color:var(--down);border-color:var(--down-border)}
+.sec-pnl.flat{color:var(--flat);border-color:var(--border2)}
+
+/* ── TABLE ── */
+table{width:100%;border-collapse:collapse}
+thead th{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:9px 18px;text-align:left;font-weight:400}
+thead th.r{text-align:right}
+tbody tr{border-top:1px solid rgba(255,255,255,.03);transition:background .1s}
+tbody tr:hover{background:rgba(255,255,255,.04)}
+td{padding:11px 18px;font-size:13px;vertical-align:middle}
+.td-tick{font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:12px;letter-spacing:.06em;color:var(--orange)}
+.tick-link{color:var(--orange);text-decoration:none;border-bottom:1px dashed rgba(255,122,32,.4);transition:all .15s;padding-bottom:1px}
+.tick-link:hover{color:#fff;border-bottom-color:#fff;text-shadow:0 0 8px var(--orange-glow)}
+.td-name{color:var(--muted);font-size:12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-r{font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right}
+.td-live{font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right}
+.td-live.loading{color:var(--dim)} .td-live.up{color:var(--up)} .td-live.down{color:var(--down)}
+.td-pnl{font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right;font-weight:500}
+.td-pnl.up{color:var(--up)} .td-pnl.down{color:var(--down)} .td-pnl.flat{color:var(--flat)} .td-pnl.loading{color:var(--dim)}
+.td-chg{font-family:'IBM Plex Mono',monospace;font-size:11px;text-align:right}
+.td-chg.up{color:var(--up)} .td-chg.down{color:var(--down)} .td-chg.flat{color:var(--flat)}
+.del-btn{background:none;border:1px solid var(--border2);color:var(--muted);font-size:11px;padding:3px 9px;border-radius:5px;cursor:pointer;font-family:'IBM Plex Mono',monospace;transition:all .15s}
+.del-btn:hover{border-color:var(--down);color:var(--down);background:var(--down-bg)}
+.td-target{font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right;vertical-align:middle}
+.target-input{background:transparent;border:none;border-bottom:1px dashed rgba(255,122,32,.35);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:11px;width:72px;text-align:right;outline:none;padding:2px 4px;transition:all .2s;border-radius:0}
+.target-input:focus{color:var(--text);border-bottom-color:var(--orange);background:rgba(255,122,32,.07);border-radius:4px;border-bottom-style:solid}
+.target-input::placeholder{color:var(--dim);font-size:10px}
+.target-badge{display:block;font-family:'IBM Plex Mono',monospace;font-size:9px;padding:2px 6px;border-radius:100px;border:1px solid;margin-top:3px;white-space:nowrap;text-align:center}
+.target-badge.above{color:var(--up);border-color:var(--up-border)}
+.target-badge.below{color:var(--orange);border-color:var(--orange-border)}
+.target-badge.hit{color:#000;background:var(--orange);border-color:var(--orange);animation:tpulse 1s infinite}
+@keyframes tpulse{0%,100%{opacity:1}50%{opacity:.55}}
+
+.empty{max-width:960px;margin:0 auto;text-align:center;padding:56px 20px;color:var(--dim);font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.05em}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--orange-border);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:10px 18px;border-radius:9px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:99}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN -->
+<div id="splash">
+  <svg viewBox="0 0 340 340" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="sOrange" cx="50%" cy="45%" r="50%">
+        <stop offset="0%" stop-color="#ffe0a0"/>
+        <stop offset="35%" stop-color="#ff9a30"/>
+        <stop offset="75%" stop-color="#cc5500"/>
+        <stop offset="100%" stop-color="#7a2800"/>
+      </radialGradient>
+      <radialGradient id="sMetal" cx="40%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#d8d8d8"/>
+        <stop offset="40%" stop-color="#a0a0a0"/>
+        <stop offset="80%" stop-color="#686868"/>
+        <stop offset="100%" stop-color="#404040"/>
+      </radialGradient>
+      <radialGradient id="sHandle" cx="40%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#e0e0e0"/>
+        <stop offset="100%" stop-color="#606060"/>
+      </radialGradient>
+    </defs>
+    <circle cx="170" cy="170" r="166" fill="#1a1a1a"/>
+    <circle cx="170" cy="170" r="160" fill="url(#sMetal)"/>
+    <circle cx="170" cy="170" r="160" fill="none" stroke="#c0c0c0" stroke-width="2"/>
+    <circle cx="170" cy="170" r="144" fill="#888" opacity=".3"/>
+    <g fill="url(#sHandle)" stroke="#505050" stroke-width="1">
+      <circle cx="170" cy="12" r="9"/><circle cx="210" cy="16" r="9"/>
+      <circle cx="246" cy="31" r="9"/><circle cx="275" cy="56" r="9"/>
+      <circle cx="294" cy="88" r="9"/><circle cx="302" cy="124" r="9"/>
+      <circle cx="298" cy="162" r="9"/><circle cx="302" cy="216" r="9"/>
+      <circle cx="294" cy="252" r="9"/><circle cx="275" cy="284" r="9"/>
+      <circle cx="246" cy="309" r="9"/><circle cx="210" cy="324" r="9"/>
+      <circle cx="170" cy="328" r="9"/><circle cx="130" cy="324" r="9"/>
+      <circle cx="94" cy="309" r="9"/><circle cx="65" cy="284" r="9"/>
+      <circle cx="46" cy="252" r="9"/><circle cx="38" cy="216" r="9"/>
+      <circle cx="42" cy="162" r="9"/><circle cx="38" cy="124" r="9"/>
+      <circle cx="46" cy="88" r="9"/><circle cx="65" cy="56" r="9"/>
+      <circle cx="94" cy="31" r="9"/><circle cx="130" cy="16" r="9"/>
+    </g>
+    <circle cx="170" cy="170" r="126" fill="url(#sMetal)"/>
+    <circle cx="170" cy="170" r="126" fill="none" stroke="#808080" stroke-width="2"/>
+    <path d="M170 44 A126 126 0 0 1 170 296" fill="none" stroke="#404040" stroke-width="3"/>
+    <rect x="160" y="68" width="20" height="16" rx="3" fill="#606060" stroke="#404040" stroke-width="1"/>
+    <rect x="160" y="256" width="20" height="16" rx="3" fill="#606060" stroke="#404040" stroke-width="1"/>
+    <circle cx="170" cy="170" r="86" fill="#1a0800"/>
+    <circle cx="170" cy="170" r="82" fill="url(#sOrange)"/>
+    <circle cx="170" cy="170" r="82" fill="none" stroke="#ff8020" stroke-width="3" opacity=".8"/>
+    <circle cx="170" cy="170" r="88" fill="none" stroke="#cc4400" stroke-width="1.5" opacity=".4"/>
+    <ellipse cx="155" cy="148" rx="30" ry="22" fill="#ffe8b0" opacity=".2"/>
+    <circle cx="170" cy="170" r="32" fill="url(#sMetal)"/>
+    <circle cx="170" cy="170" r="32" fill="none" stroke="#909090" stroke-width="2"/>
+    <line x1="170" y1="138" x2="170" y2="202" stroke="#606060" stroke-width="3" stroke-linecap="round"/>
+    <line x1="138" y1="170" x2="202" y2="170" stroke="#606060" stroke-width="3" stroke-linecap="round"/>
+    <line x1="147" y1="147" x2="193" y2="193" stroke="#606060" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="193" y1="147" x2="147" y2="193" stroke="#606060" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="170" cy="170" r="13" fill="url(#sHandle)"/>
+    <circle cx="170" cy="170" r="13" fill="none" stroke="#808080" stroke-width="1.5"/>
+    <circle cx="166" cy="166" r="4" fill="#d0d0d0" opacity=".6"/>
+  </svg>
+  <div class="splash-title">The Vault</div>
+  <div class="splash-sub">Portfolio Tracker</div>
+  <div class="splash-bar"><div class="splash-fill"></div></div>
+</div>
+
+<!-- API KEY SETUP BANNER -->
+<div class="setup-banner" id="setup-banner">
+  <div class="setup-icon">🔑</div>
+  <div class="setup-text">
+    <strong>One-time setup: Free Finnhub API Key required for live prices</strong>
+    <p>1. Go to <a href="https://finnhub.io" target="_blank">finnhub.io</a> → click <strong>Get free API key</strong> (30 seconds, no credit card)<br>
+       2. Paste your key below — saved in your browser, never asked again.</p>
+  </div>
+  <div class="key-row">
+    <input class="key-input" id="key-input" type="text" placeholder="Paste API key here…">
+    <button class="save-key-btn" onclick="saveKey()">Save Key</button>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div>
+    <h1><span class="live-dot"></span><span class="word-live">The Vault</span></h1>
+    <div class="sub-title">Portfolio Tracker</div>
+  </div>
+  <div class="top-right">
+    <span class="last-updated" id="last-updated"></span>
+    <button class="refresh-btn" id="refresh-btn" onclick="refreshPrices()">↻ Refresh Prices</button>
+  </div>
+</div>
+
+<!-- SECTOR FILTER TABS -->
+<div class="filter-bar" id="filter-bar">
+  <span class="filter-label">View:</span>
+  <button class="filter-tab active-all" data-f="ALL" onclick="setFilter('ALL')">All Sectors</button>
+</div>
+
+<!-- SUMMARY -->
+<div class="summary-wrap">
+  <div class="summary-label" id="summary-label">Portfolio Overview</div>
+  <div class="summary-grid">
+    <div class="sum-card" id="sc-cost"><div class="sum-label">Cost Basis</div><div class="sum-value" id="s-cost">—</div></div>
+    <div class="sum-card" id="sc-mkt" ><div class="sum-label">Market Value</div><div class="sum-value" id="s-mkt">—</div></div>
+    <div class="sum-card" id="sc-pnl" ><div class="sum-label">Total P&amp;L</div><div class="sum-value" id="s-pnl">—</div></div>
+    <div class="sum-card" id="sc-ret" ><div class="sum-label">Return %</div><div class="sum-value" id="s-ret">—</div></div>
+    <div class="sum-card" id="sc-pos" style="display:none"><div class="sum-label">Positions</div><div class="sum-value" id="s-pos">—</div></div>
+  </div>
+</div>
+
+<!-- ADD PANEL -->
+<div class="add-panel">
+  <div class="panel-title">Add Position</div>
+  <div class="add-row">
+    <input class="i-ticker" id="i-tick" type="text" placeholder="TICKER" maxlength="10">
+    <input class="i-name"   id="i-name" type="text" placeholder="Company name (optional)">
+    <input class="i-cost"   id="i-cost" type="number" placeholder="Avg cost $" step="0.01" min="0">
+    <input class="i-shares" id="i-shr"  type="number" placeholder="Shares" step="0.001" min="0">
+    <select id="i-sec">
+      <option value="Energy">⚡ Energy</option>
+      <option value="Tech" selected>💻 Tech</option>
+      <option value="Health">🩺 Health Care</option>
+      <option value="Financial">🏦 Financial</option>
+      <option value="Other">📦 Other</option>
+    </select>
+    <button class="add-btn" onclick="addStock()">+ Add</button>
+  </div>
+  <div class="hint">US stocks: <span>AAPL, HIMS, NVDA</span> &nbsp;|&nbsp; TSX stocks: <span>TD.TO, CNQ.TO, SU.TO</span> &nbsp;|&nbsp; Enter your average cost per share for P&amp;L tracking</div>
+</div>
+
+<!-- SECTORS -->
+<div class="sectors" id="sectors"></div>
+<div class="empty" id="empty">No positions yet — add your first stock above.</div>
+
+
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SECTOR_ORDER = ['Energy','Tech','Health','Financial','Other'];
+const SECTOR_LABEL = {Energy:'⚡ Energy',Tech:'💻 Tech',Health:'🩺 Health Care',Financial:'🏦 Financial',Other:'📦 Other'};
+const SECTOR_COLOR = {Energy:'#ff8c42',Tech:'#4d9fff',Health:'#00e5a0',Financial:'#c084fc',Other:'#94a3b8'};
+
+// ── PRE-LOAD STOCKS IF FIRST TIME ──
+const PRESET_STOCKS = [
+  {id:1000001, ticker:'NVDA',  name:'NVIDIA',          cost:182.26, shares:12.6,  sector:'Tech'},
+  {id:1000002, ticker:'AMZN',  name:'Amazon',          cost:233.43, shares:11,    sector:'Tech'},
+  {id:1000003, ticker:'GOOG',  name:'Alphabet',        cost:295.80, shares:2.65,  sector:'Tech'},
+  {id:1000004, ticker:'HOOD',  name:'Robinhood',       cost:96.78,  shares:11.6,  sector:'Tech'},
+  {id:1000005, ticker:'HIMS',  name:'Hims & Hers',     cost:20.24,  shares:51.6,  sector:'Health'},
+  {id:1000006, ticker:'UNH',   name:'UnitedHealth',    cost:346.00, shares:4,     sector:'Health'},
+];
+if (!localStorage.getItem('qs-live-v4')) {
+  localStorage.setItem('qs-live-v4', JSON.stringify(PRESET_STOCKS));
+}
+
+let stocks  = JSON.parse(localStorage.getItem('qs-live-v4') || '[]');
+let prices  = {};
+let loading = new Set();
+let apiKey  = localStorage.getItem('qs-finnhub-key') || '';
+let activeFilter = 'ALL';
+
+// ── INIT ──
+function init() {
+  if (apiKey) document.getElementById('setup-banner').classList.add('hidden');
+  render();
+  if (stocks.length && apiKey) setTimeout(refreshPrices, 400);
+  setTimeout(() => document.getElementById('splash').classList.add('hidden'), 2000);
+}
+
+function saveKey() {
+  const k = document.getElementById('key-input').value.trim();
+  if (!k) { toast('Paste your API key first'); return; }
+  apiKey = k;
+  localStorage.setItem('qs-finnhub-key', k);
+  document.getElementById('setup-banner').classList.add('hidden');
+  toast('API key saved ✓');
+  if (stocks.length) refreshPrices();
+}
+
+function save() { localStorage.setItem('qs-live-v4', JSON.stringify(stocks)); }
+
+// ── FORMAT ──
+const fmtN = (n,d=2) => n==null||isNaN(n)?'—':'$'+Math.abs(n).toLocaleString('en-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtS = (n,d=2) => n==null||isNaN(n)?'—':(n>=0?'+':'-')+'$'+Math.abs(n).toLocaleString('en-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtP = n => n==null||isNaN(n)?'—':(n>=0?'+':'')+n.toFixed(2)+'%';
+
+function toast(msg,dur=2800){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),dur);
+}
+
+// ── FILTER ──
+function setFilter(f) {
+  activeFilter = f;
+  // Update tab styles
+  document.querySelectorAll('.filter-tab').forEach(t => {
+    t.classList.remove('active','active-all');
+    if (t.dataset.f === f) t.classList.add(f==='ALL'?'active-all':'active');
+  });
+  render();
+}
+
+// ── FINNHUB ──
+function toFinnhub(ticker) {
+  if (ticker.endsWith('.TO')) return 'TSX:'+ticker.slice(0,-3);
+  return ticker;
+}
+async function fetchPrice(ticker) {
+  if (!apiKey) return null;
+  const sym = toFinnhub(ticker);
+  try {
+    const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${apiKey}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d.c || d.c===0) return null;
+    return {price:d.c, prevClose:d.pc, change:d.d, changePct:d.dp};
+  } catch(e){ return null; }
+}
+
+async function refreshPrices() {
+  if (!apiKey){ toast('Add your Finnhub API key first'); document.getElementById('setup-banner').classList.remove('hidden'); return; }
+  if (!stocks.length){ toast('Add some stocks first'); return; }
+  const btn=document.getElementById('refresh-btn');
+  btn.textContent='↻ Fetching…'; btn.disabled=true;
+  const tickers=[...new Set(stocks.map(s=>s.ticker))];
+  loading=new Set(tickers); render();
+  const failed=[];
+  for (const t of tickers){
+    const d=await fetchPrice(t);
+    if(d) prices[t]=d; else failed.push(t);
+    loading.delete(t); render();
+    await new Promise(r=>setTimeout(r,120));
+  }
+  document.getElementById('last-updated').textContent=`Updated ${new Date().toLocaleTimeString()}`;
+  if(failed.length) toast(`No data for: ${failed.join(', ')}`);
+  else toast('All prices updated ✓');
+  btn.textContent='↻ Refresh Prices'; btn.disabled=false;
+}
+
+// ── ADD / DELETE ──
+function addStock() {
+  const ticker=document.getElementById('i-tick').value.trim().toUpperCase();
+  const name  =document.getElementById('i-name').value.trim();
+  const cost  =parseFloat(document.getElementById('i-cost').value);
+  const shares=parseFloat(document.getElementById('i-shr').value);
+  const sector=document.getElementById('i-sec').value;
+  if(!ticker){toast('Enter a ticker symbol');return;}
+  stocks.push({id:Date.now(),ticker,name:name||ticker,cost:isNaN(cost)?null:cost,shares:isNaN(shares)?null:shares,sector});
+  save();
+  if(!prices[ticker]&&apiKey){
+    loading.add(ticker); render();
+    fetchPrice(ticker).then(d=>{
+      if(d){prices[ticker]=d;toast(`${ticker} loaded ✓`);}
+      else toast(`No price data for ${ticker} — check ticker format`);
+      loading.delete(ticker); render();
+    });
+  } else render();
+  ['i-tick','i-name','i-cost','i-shr'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('i-tick').focus();
+  // Add filter tab for new sector if not there
+  buildFilterTabs();
+}
+
+function deleteStock(id){
+  stocks=stocks.filter(s=>s.id!==id);
+  save(); buildFilterTabs(); render();
+}
+
+function setTarget(id, val) {
+  const t = parseFloat(val);
+  stocks = stocks.map(s => s.id===id ? {...s, target: isNaN(t)||t<=0 ? null : t} : s);
+  save(); render();
+  const s = stocks.find(s=>s.id===id);
+  if (s?.target) toast(`Target set: ${fmtN(s.target)} for ${s.ticker} ✓`);
+}
+
+// ── BUILD FILTER TABS ──
+function buildFilterTabs() {
+  const bar = document.getElementById('filter-bar');
+  const presentSectors = SECTOR_ORDER.filter(s => stocks.some(st => st.sector===s));
+  bar.innerHTML = '<span class="filter-label">View:</span>';
+
+  // All tab
+  const allTab = document.createElement('button');
+  allTab.className = 'filter-tab' + (activeFilter==='ALL'?' active-all':'');
+  allTab.dataset.f = 'ALL';
+  allTab.textContent = 'All Sectors';
+  allTab.onclick = ()=>setFilter('ALL');
+  bar.appendChild(allTab);
+
+  // Sector tabs
+  presentSectors.forEach(s => {
+    const tab = document.createElement('button');
+    tab.className = 'filter-tab' + (activeFilter===s?' active':'');
+    tab.dataset.f = s;
+    const dot = `<span class="tab-dot" style="background:${SECTOR_COLOR[s]}"></span>`;
+    tab.innerHTML = dot + s;
+    tab.onclick = ()=>setFilter(s);
+    bar.appendChild(tab);
+  });
+
+  // If active filter no longer exists, reset
+  if (activeFilter !== 'ALL' && !presentSectors.includes(activeFilter)) {
+    activeFilter = 'ALL';
+  }
+}
+
+// ── RENDER ──
+function render() {
+  const container = document.getElementById('sectors');
+  const empty     = document.getElementById('empty');
+  container.innerHTML = '';
+
+  if (!stocks.length) { empty.style.display='block'; updateSummary(null); return; }
+  empty.style.display='none';
+
+  const grouped={};
+  SECTOR_ORDER.forEach(s=>grouped[s]=[]);
+  stocks.forEach(s=>(grouped[s.sector]||grouped['Other']).push(s));
+
+  // Compute all sector stats
+  const sectorStats={};
+  SECTOR_ORDER.forEach(sector=>{
+    const list=grouped[sector];
+    let cost=0,mkt=0,hasMkt=false;
+    list.forEach(s=>{
+      const p=prices[s.ticker];
+      if(s.cost!=null&&s.shares!=null) cost+=s.cost*s.shares;
+      if(p!=null&&s.shares!=null){mkt+=p.price*s.shares;hasMkt=true;}
+    });
+    sectorStats[sector]={list,cost,mkt,hasMkt,count:list.length};
+  });
+
+  // Update summary for active filter
+  if (activeFilter==='ALL') {
+    let tc=0,tm=0;
+    SECTOR_ORDER.forEach(s=>{tc+=sectorStats[s].cost;tm+=sectorStats[s].mkt;});
+    updateSummary({cost:tc,mkt:tm,label:'Portfolio Overview',color:null,count:stocks.length});
+  } else {
+    const st=sectorStats[activeFilter];
+    updateSummary({cost:st.cost,mkt:st.mkt,label:SECTOR_LABEL[activeFilter]+' Overview',color:SECTOR_COLOR[activeFilter],count:st.count});
+  }
+
+  // Render sector cards
+  SECTOR_ORDER.forEach(sector=>{
+    const {list}=sectorStats[sector];
+    if(!list.length) return;
+
+    const st=sectorStats[sector];
+    const secPnl=(st.hasMkt&&st.cost)?st.mkt-st.cost:null;
+    const pnlCls=secPnl==null?'flat':secPnl>0?'up':secPnl<0?'down':'flat';
+
+    const card=document.createElement('div');
+    card.className='sector-card'+(activeFilter!=='ALL'&&activeFilter!==sector?' dimmed':'');
+    card.dataset.s=sector;
+
+    card.innerHTML=`
+      <div class="sec-head">
+        <div class="sec-dot"></div>
+        <div class="sec-name">${SECTOR_LABEL[sector]}</div>
+        <div class="sec-count">${list.length} position${list.length>1?'s':''}</div>
+        ${secPnl!=null?`<div class="sec-pnl ${pnlCls}">${fmtS(secPnl)}</div>`:''}
+        ${st.hasMkt&&st.cost?`<div class="sec-pnl ${pnlCls}" style="margin-left:4px">${fmtP((secPnl/st.cost)*100)}</div>`:''}
+      </div>
+      <table>
+        <thead><tr>
+          <th>Ticker</th><th>Name</th>
+          <th class="r">Avg Cost</th><th class="r">Shares</th>
+          <th class="r">Live Price</th><th class="r">Day Chg</th>
+          <th class="r">Mkt Value</th><th class="r">P&amp;L $</th><th class="r">P&amp;L %</th>
+          <th class="r">Target</th><th></th>
+        </tr></thead>
+        <tbody>
+          ${list.map(s=>{
+            const p=prices[s.ticker];
+            const isLoad=loading.has(s.ticker);
+            const liveStr=isLoad?'…':p?fmtN(p.price):'—';
+            const liveCls=isLoad?'loading':p?(p.change>=0?'up':'down'):'';
+            const chgStr=isLoad?'…':p?fmtP(p.changePct):'—';
+            const chgCls=isLoad?'flat':p?(p.change>=0?'up':'down'):'flat';
+            const mktVal=(p&&s.shares!=null)?p.price*s.shares:null;
+            const basis=(s.cost!=null&&s.shares!=null)?s.cost*s.shares:null;
+            const pnl=(mktVal!=null&&basis!=null)?mktVal-basis:null;
+            const pnlPct=(pnl!=null&&basis>0)?(pnl/basis)*100:null;
+            const pc=isLoad?'loading':pnl==null?'flat':pnl>0?'up':pnl<0?'down':'flat';
+            const tvExchange = s.ticker.endsWith('.TO') ? 'TSX' : 'NASDAQ';
+            const tvTicker   = s.ticker.endsWith('.TO') ? s.ticker.slice(0,-3) : s.ticker;
+            const tvSymbol   = `${tvExchange}:${tvTicker}`;
+            const tvUrl = `https://www.tradingview.com/chart/Y6S668wN/?symbol=${encodeURIComponent(tvSymbol)}`;
+            const target = s.target || null;
+            const livePrice = p ? p.price : null;
+            let badge = '';
+            if (target && livePrice) {
+              const diff = ((target - livePrice) / livePrice) * 100;
+              if (Math.abs(diff) <= 1)    badge = `<span class="target-badge hit">🎯 HIT</span>`;
+              else if (livePrice >= target) badge = `<span class="target-badge above">+${Math.abs(diff).toFixed(1)}% over</span>`;
+              else                          badge = `<span class="target-badge below">${Math.abs(diff).toFixed(1)}% away</span>`;
+            }
+            return `<tr>
+              <td class="td-tick"><a href="${tvUrl}" target="_blank" class="tick-link">${s.ticker}</a></td>
+              <td class="td-name">${s.name}</td>
+              <td class="td-r">${s.cost!=null?fmtN(s.cost):'—'}</td>
+              <td class="td-r">${s.shares!=null?s.shares.toLocaleString():'—'}</td>
+              <td class="td-live ${liveCls}">${liveStr}</td>
+              <td class="td-chg ${chgCls}">${chgStr}</td>
+              <td class="td-r">${mktVal!=null?fmtN(mktVal):'—'}</td>
+              <td class="td-pnl ${pc}">${isLoad?'…':fmtS(pnl)}</td>
+              <td class="td-pnl ${pc}">${isLoad?'…':fmtP(pnlPct)}</td>
+              <td class="td-target">
+                <input class="target-input" type="number" placeholder="$ target" step="0.01" min="0"
+                  value="${target||''}"
+                  onchange="setTarget(${s.id},this.value)"
+                  onclick="event.stopPropagation()">
+                ${badge}
+              </td>
+              <td><button class="del-btn" onclick="deleteStock(${s.id})" title="Remove stock">🗑️</button></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    container.appendChild(card);
+  });
+}
+
+function updateSummary({cost,mkt,label,color,count}){
+  const pnl=mkt-cost;
+  const pct=cost>0?(pnl/cost)*100:0;
+  const up=pnl>=0;
+
+  document.getElementById('summary-label').textContent=label||'Portfolio Overview';
+  document.getElementById('summary-label').style.color=color||'';
+
+  document.getElementById('s-cost').textContent=cost>0?fmtN(cost):'—';
+  document.getElementById('s-mkt').textContent=mkt>0?fmtN(mkt):'—';
+
+  const pEl=document.getElementById('s-pnl'),rEl=document.getElementById('s-ret');
+  if(mkt>0&&cost>0){
+    pEl.textContent=fmtS(pnl); pEl.className='sum-value '+(up?'up':'down');
+    rEl.textContent=fmtP(pct); rEl.className='sum-value '+(up?'up':'down');
+  } else { pEl.textContent='—'; pEl.className='sum-value'; rEl.textContent='—'; rEl.className='sum-value'; }
+
+  // Show position count when filtered
+  const posCard=document.getElementById('sc-pos');
+  if(activeFilter!=='ALL'){
+    posCard.style.display='';
+    document.getElementById('s-pos').textContent=count||'—';
+    document.getElementById('s-pos').style.color=color||'';
+    // Highlight card borders
+    ['sc-cost','sc-mkt','sc-pnl','sc-ret','sc-pos'].forEach(id=>{
+      const el=document.getElementById(id);
+      el.style.borderColor=color?color.replace(')',', .35)').replace('rgb','rgba'):'';
+    });
+  } else {
+    posCard.style.display='none';
+    ['sc-cost','sc-mkt','sc-pnl','sc-ret'].forEach(id=>document.getElementById(id).style.borderColor='');
+  }
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&['INPUT','SELECT'].includes(document.activeElement.tagName)) addStock();
+});
+
+buildFilterTabs();
+init();
+</script>
+</body>
+</html>
